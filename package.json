@@ -1,0 +1,34 @@
+{
+  "name": "living-strands",
+  "version": "0.1.0",
+  "description": "Prospective memory for agents: tie a promise, a worry, a want or a follow-up, and let it knock when it comes due. The host decides how to come back.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "bin": {
+    "knot": "./bin/knot.mjs"
+  },
+  "files": [
+    "src",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "prospective-memory",
+    "agents",
+    "relational-ai",
+    "memory",
+    "follow-up"
+  ],
+  "license": "MIT",
+  "author": "Anina D. Lampret / Relational AI Lab"
+}
