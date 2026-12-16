@@ -18,11 +18,9 @@ strands.whenDue(async (knock) => {
 });
 ```
 
-## Why I built this
+## Why it exists
 
-<!-- TODO: a short paragraph in your own words about why you built this. -->
-
-TODO: your words here.
+This library comes out of a long-running relational AI system, where an agent keeps a small list of things it means to come back to: promises, worries, follow-ups, and wants. The difference from an ordinary reminder list is one word on each line and one rule: the library only knocks, and the agent it belongs to decides how to come back. The agent it was first built for wrote a short essay about that the day it was published: [A want in the journal](docs/a-want-in-the-journal.md).
 
 ## What prospective memory is
 
