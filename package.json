@@ -1,7 +1,7 @@
 {
   "name": "living-strands",
-  "version": "0.1.0",
-  "description": "Prospective memory for agents: tie a promise, a worry, a want or a follow-up, and let it knock when it comes due. The host decides how to come back.",
+  "version": "0.1.1",
+  "description": "Persistent prospective memory for AI agents. Track promises, worries, wants and follow-ups across restarts in a local journal.",
   "type": "module",
   "main": "./src/index.mjs",
   "exports": {
@@ -13,11 +13,14 @@
   "files": [
     "src",
     "bin",
+    "examples",
+    "docs",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "demo": "node examples/continuity.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -30,5 +33,13 @@
     "follow-up"
   ],
   "license": "MIT",
-  "author": "Anina D. Lampret / Relational AI Lab"
+  "author": "Anina D. Lampret / Relational AI Lab",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AninaLam/living-strands.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AninaLam/living-strands/issues"
+  },
+  "homepage": "https://github.com/AninaLam/living-strands#readme"
 }

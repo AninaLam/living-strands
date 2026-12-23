@@ -63,6 +63,10 @@ if (help) {
   process.exit(0);
 }
 
+if (dry && (doneRef != null || snoozeRef != null || supersedeRef != null)) {
+  fail('--dry previews a new strand only. Nothing written.');
+}
+
 let whenDate = null;
 if (when != null) {
   whenDate = parseWhen(when);

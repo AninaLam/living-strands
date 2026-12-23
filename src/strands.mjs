@@ -22,6 +22,11 @@ const FROZEN_MESSAGE_FIELDS = ['message', 'draft', 'outbound', 'body', 'composed
 
 const normalize = (text) => String(text).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 
+function isDue(strand, now, includeKnocked = false) {
+  return strand?.status === 'open' && strand.dueAt && Date.parse(strand.dueAt) <= +now
+    && (includeKnocked || !strand.knockedAt);
+}
+
 function toDate(value, label) {
   if (value == null) return null;
   if (value instanceof Date) {
@@ -102,10 +107,7 @@ export class Strands {
   // already knocked is left out until it is snoozed or settled, so a want never
   // hammers the door; pass { includeKnocked: true } to see them anyway.
   due({ now = this.now(), includeKnocked = false } = {}) {
-    const t = +now;
-    return this.list({ status: 'open' })
-      .filter((s) => s.dueAt && Date.parse(s.dueAt) <= t)
-      .filter((s) => includeKnocked || !s.knockedAt);
+    return this.list({ status: 'open' }).filter(s => isDue(s, now, includeKnocked));
   }
 
   // id or a unique prefix of one
@@ -131,7 +133,11 @@ export class Strands {
   // tie("ask how the interview went", { kind: 'follow-up', due: someDate })
   // tie({ text, kind, due, context })
   tie(input, options = {}) {
-    const { strand, existing } = this._build(input, options);
+    return this._tie(input, options);
+  }
+
+  _tie(input, options, replacingId = null) {
+    const { strand, existing } = this._build(input, options, replacingId);
     if (existing) return { ...existing, absorbed: true };
     this.journal.append({ v: EVENT_VERSION, ev: 'tied', id: strand.id, ts: strand.tiedAt, strand });
     return { ...strand, history: [{ at: strand.tiedAt, event: 'tied' }], absorbed: false };
@@ -143,7 +149,7 @@ export class Strands {
     return existing ? { ...existing, absorbed: true } : { ...strand, absorbed: false };
   }
 
-  _build(input, options) {
+  _build(input, options, replacingId = null) {
     const opts = typeof input === 'string' ? { ...options, text: input } : { ...input, ...options };
     for (const field of FROZEN_MESSAGE_FIELDS) {
       if (Object.hasOwn(opts, field)) {
@@ -167,7 +173,8 @@ export class Strands {
 
     // Tying the same open intention twice returns the first one.
     const key = normalize(text);
-    const existing = this.list({ status: 'open' }).find((s) => s.key === key && s.kind === kind);
+    const existing = this.list({ status: 'open' }).find((s) =>
+      s.id !== replacingId && s.key === key && s.kind === kind);
     if (existing) return { existing };
 
     const tiedAt = now.toISOString();
@@ -208,7 +215,9 @@ export class Strands {
   // Replace one strand with a new one: the old is settled with a pointer to the new.
   supersede(ref, input, options = {}) {
     const old = this.resolve(ref);
-    const next = this.tie(input, options);
+    // A replacement may keep the original words while changing the date.
+    // Never absorb it into the very strand we are about to settle.
+    const next = this._tie(input, options, old.id);
     this.settle(old.id, options.reason || `superseded by ${next.id}`);
     return next;
   }
@@ -235,12 +244,19 @@ export class Strands {
   }
 
   async _checkOnce(now, knocked) {
-    for (const strand of this.due({ now })) {
+    for (const { id } of this.due({ now })) {
+      if (!this._watchers.size) break;
+      // Earlier callbacks can resolve or reschedule other items in this batch.
+      const strand = this.get(id);
+      if (!isDue(strand, now)) continue;
+      const historyLength = strand.history.length;
       const knock = this._knockFor(strand, now);
       try {
         for (const watcher of this._watchers) await watcher.callback(knock);
-        if (this.get(strand.id)?.status === 'open' && !knock.snoozed) this._markKnocked(strand.id);
-        knocked.push(strand.id);
+        // A host can also snooze directly on the store. Respect either API.
+        const current = this.get(id);
+        if (current?.status === 'open' && current.history.length === historyLength) this._markKnocked(id);
+        knocked.push(id);
       } catch (error) {
         for (const watcher of this._watchers) watcher.onError?.(error, knock);
       }

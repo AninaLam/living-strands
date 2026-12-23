@@ -1,0 +1,38 @@
+name: Test Living Strands
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm test
+      - name: Install the package in an empty project and run the demo
+        run: |
+          archive="$PWD/$(npm pack --silent)"
+          cd "$(mktemp -d)"
+          npm install --offline --ignore-scripts --no-audit --no-fund "$archive"
+          node --input-type=module -e "import { Strands } from 'living-strands'; new Strands().verify()"
+          ./node_modules/.bin/knot --help
+          node node_modules/living-strands/examples/continuity.mjs --answered
+      - name: Check the public GitHub download for this commit
+        if: github.event_name == 'push' && matrix.node == 24
+        run: |
+          cd "$(mktemp -d)"
+          npm install --ignore-scripts --no-audit --no-fund "https://github.com/AninaLam/living-strands/archive/$GITHUB_SHA.tar.gz"
+          npm exec --offline -- knot --dry "tomorrow - ask about the audition"
+          node node_modules/living-strands/examples/continuity.mjs

@@ -102,8 +102,7 @@ export function parseTime(text, now = new Date()) {
   if (t || tomorrow || tonight) {
     const d = new Date(now);
     if (tomorrow) d.setDate(d.getDate() + 1);
-    if (t) d.setHours(+t[1], +t[2], 0, 0);
-    else d.setHours(tonight ? 21 : 9, 0, 0, 0);
+    applyClock(d, head, tonight ? 21 : 9);
     if (!tomorrow && +d < +now) d.setDate(d.getDate() + 1);
     return d;
   }
@@ -122,10 +121,14 @@ export function parseWhen(value) {
   if (m) {
     const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0), 0);
     const sane = d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3]
-      && +m[4] < 24 && +m[5] < 60;
+      && d.getHours() === +m[4] && d.getMinutes() === +m[5] && d.getSeconds() === +(m[6] || 0);
     return sane ? d : null;
   }
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/.test(s)) {
+  m = s.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/);
+  if (m) {
+    // JS can normalise an impossible date (e.g. February 31) into March.
+    const day = new Date(m[1] + 'T00:00:00Z');
+    if (+m[2] >= 24 || Number.isNaN(+day) || day.toISOString().slice(0, 10) !== m[1]) return null;
     const d = new Date(s);
     return Number.isNaN(+d) ? null : d;
   }
@@ -136,10 +139,11 @@ export function parseWhen(value) {
 // "within N days" with no other clock gives a soft window: due at the halfway
 // point (never sooner than six hours), horizon at N days.
 export function deriveTiming(text, { due = null, now = new Date() } = {}) {
-  const withinMs = parseWithin(text);
+  const { head } = splitHead(text);
+  const withinMs = parseWithin(head);
   const horizonAt = withinMs == null ? null : new Date(+now + withinMs);
   if (due != null) return { dueAt: due, horizonAt };
-  const cleaned = String(text).replace(/\bwithin\s+\d+\s*(?:d|days?|w|weeks?)\b/i, '').replace(/\s{2,}/g, ' ');
+  const cleaned = head.replace(/\bwithin\s+\d+\s*(?:d|days?|w|weeks?)\b/i, '').replace(/\s{2,}/g, ' ');
   const at = parseTime(cleaned, now);
   if (at) return { dueAt: at, horizonAt };
   if (withinMs != null) return { dueAt: new Date(+now + Math.max(6 * HOUR, withinMs / 2)), horizonAt };

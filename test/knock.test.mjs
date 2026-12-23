@@ -105,3 +105,43 @@ test('the library never reaches outward: no network or process modules are impor
     assert.doesNotMatch(code, /\bfetch\s*\(/, file);
   }
 });
+
+test('settling and postponing other due intentions during a check takes effect immediately', async () => {
+  const { s, now } = setup();
+  const first = s.tie('in 1h - review current plans');
+  const resolved = s.tie('in 2h - ask about the audition');
+  const later = s.tie('in 3h - ask about the concert');
+  now.advance(4 * HOUR);
+  const seen = [];
+  s.whenDue((k) => {
+    seen.push(k.id);
+    if (k.id === first.id) {
+      s.settle(resolved.id, 'already answered');
+      s.snooze(later.id, HOUR, 'concert delayed');
+    }
+  }, { intervalMs: 0, immediate: false });
+  assert.deepEqual(await s.check(), [first.id]);
+  assert.deepEqual(seen, [first.id]);
+  now.advance(HOUR);
+  assert.deepEqual(await s.check(), [later.id]);
+});
+
+test('stopping a watcher leaves the rest of the batch due for a future host', async () => {
+  const { s, now } = setup();
+  const first = s.tie('in 1h - a');
+  const second = s.tie('in 2h - b');
+  now.advance(3 * HOUR);
+  const stop = s.whenDue(() => stop(), { intervalMs: 0, immediate: false });
+  assert.deepEqual(await s.check(), [first.id]);
+  assert.deepEqual(new Strands({ path: s.path, now }).due().map(x => x.id), [second.id]);
+});
+
+test('a direct snooze in the host callback survives the end of the check', async () => {
+  const { s, now } = setup();
+  const first = s.tie('in 1h - ask about the audition');
+  s.whenDue(k => s.snooze(k.id, HOUR), { intervalMs: 0, immediate: false });
+  now.advance(HOUR);
+  await s.check();
+  now.advance(HOUR);
+  assert.deepEqual(s.due().map(x => x.id), [first.id]);
+});

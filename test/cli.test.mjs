@@ -48,3 +48,15 @@ test('--verify exits non-zero on a damaged journal', () => {
   assert.equal(r.status, 2);
   assert.match(r.stdout, /damaged: line 2/);
 });
+
+test('dry runs cannot accidentally settle, snooze or replace a strand', () => {
+  const file = tempJournal();
+  const { id } = JSON.parse(knot(file, '--json', 'ask about the audition'));
+  const original = fs.readFileSync(file, 'utf8');
+  for (const args of [['--done', id], ['--snooze', id, '--when', '2030-05-04 10:00'], ['--supersede', id, 'another intention']]) {
+    const r = spawnSync(process.execPath, [BIN, '--file', file, '--dry', ...args], { encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /--dry/);
+    assert.equal(fs.readFileSync(file, 'utf8'), original);
+  }
+});

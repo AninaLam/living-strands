@@ -133,3 +133,18 @@ test('state survives a new process: a fresh instance reads the same journal', ()
   const second = new Strands({ path: file, now });
   assert.deepEqual(second.list().map((x) => x.text), ['in 2h — ask about the bike repair']);
 });
+
+test('rescheduling the same intention leaves one open replacement after a restart', () => {
+  const { s, now } = store();
+  const first = s.tie('ask about the audition', { due: new Date(+now() + HOUR) });
+  const next = s.supersede(first.id, 'Ask about the audition', { due: new Date(+now() + 2 * HOUR) });
+  const restarted = new Strands({ path: s.path, now });
+  assert.notEqual(next.id, first.id);
+  assert.equal(restarted.get(first.id).status, 'settled');
+  assert.deepEqual(restarted.list().map(x => x.id), [next.id]);
+  now.advance(HOUR);
+  assert.deepEqual(restarted.due(), []);
+  now.advance(HOUR);
+  assert.deepEqual(restarted.due().map(x => x.id), [next.id]);
+  assert.equal(restarted.tie('ask about the audition').id, next.id);
+});

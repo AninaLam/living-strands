@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTime, parseWhen, splitHead } from '../src/index.mjs';
+import { parseTime, parseWhen, splitHead, deriveTiming } from '../src/index.mjs';
 
 const now = new Date(2030, 4, 6, 22, 30); // Mon 6 May 2030, 22:30 local
 const hm = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()];
@@ -42,4 +42,23 @@ test('parseWhen is strict', () => {
   assert.equal(parseWhen('2030-05-04'), null);
   assert.equal(parseWhen('2030-02-31 09:00'), null);
   assert.equal(parseWhen('next tuesday'), null);
+});
+
+test('tomorrow respects parts of the day and explicit hours', () => {
+  assert.deepEqual(hm(parseTime('tomorrow evening - rehearsal', now)), [2030, 5, 7, 19, 0]);
+  assert.deepEqual(hm(parseTime('tomorrow at 14 - rehearsal', now)), [2030, 5, 7, 14, 0]);
+});
+
+test('an explicit timestamp cannot roll into another day or minute', () => {
+  for (const text of ['2030-02-31T10:00Z', '2030-04-31T10:00+02:00', '2030-05-04 09:00:67', '2030-05-04T24:00Z']) {
+    assert.equal(parseWhen(text), null, text);
+  }
+  assert.equal(parseWhen('2032-02-29T23:59:59.123-04:00').toISOString(), '2032-03-01T03:59:59.123Z');
+});
+
+test('a soft window in the body never schedules an intention', () => {
+  assert.deepEqual(deriveTiming('ask about a quote - expected within 4 days', { now }), { dueAt: null, horizonAt: null });
+  const soft = deriveTiming('within 2 days - check before Friday', { now });
+  assert.equal(+soft.dueAt, +now + 24 * 3600e3);
+  assert.equal(+soft.horizonAt, +now + 48 * 3600e3);
 });
